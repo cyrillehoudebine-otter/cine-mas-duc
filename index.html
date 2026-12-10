@@ -346,6 +346,10 @@ const TMDB = 'https://api.themoviedb.org/3';
 const TMDB_IMG = 'https://image.tmdb.org/t/p/';
 
 const GENRES = ['Action','Animation','Aventure','Comédie','Documentaire','Drame','Familial','Fantastique','Guerre','Histoire','Horreur','Musique','Mystère','Policier','Romance','Science-fiction','Thriller','Western'];
+// Genres masqués dans l'appli (conservés tels quels dans la base, jamais repris de TMDB)
+const GENRES_MASQUES = ['Action','Familial','Guerre','Romance','Thriller'];
+const GENRES_FILTRE = GENRES.filter(g => !GENRES_MASQUES.includes(g));
+const genresVisibles = l => (l || []).filter(g => !GENRES_MASQUES.includes(g));
 const GENRES_TMDB = {28:'Action',12:'Aventure',16:'Animation',35:'Comédie',80:'Policier',99:'Documentaire',18:'Drame',10751:'Familial',14:'Fantastique',36:'Histoire',27:'Horreur',10402:'Musique',9648:'Mystère',10749:'Romance',878:'Science-fiction',53:'Thriller',10752:'Guerre',37:'Western'};
 const COLONNES = 'id,collection,numero,titre,titre_original,titre_fichier,annee,duree,realisateur,acteurs,genres,affiche_url,tmdb_id,enrichi,a_verifier';
 
@@ -524,7 +528,7 @@ $('#q').addEventListener('input', e => { clearTimeout(minuteurQ); minuteurQ = se
 $('#liste').addEventListener('click', e => { const l = e.target.closest('.ligne'); if (l) ouvrirFiche(+l.dataset.id); });
 
 // Panneau filtres
-$('#f-genres').innerHTML = GENRES.map(g => `<button class="puce" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+$('#f-genres').innerHTML = GENRES_FILTRE.map(g => `<button class="puce" data-g="${esc(g)}">${esc(g)}</button>`).join('');
 function syncFiltres() {
   document.querySelectorAll('#f-col button').forEach(b => b.classList.toggle('on', b.dataset.v === filtres.col));
   document.querySelectorAll('#f-genres .puce').forEach(b => b.classList.toggle('on', filtres.genres.has(b.dataset.g)));
@@ -580,7 +584,7 @@ function htmlFiche(f, synopsis) {
     <div class="fiche-id">
       <h2>${esc(f.titre)}</h2>${sous}
       <div style="font-size:16px">${[f.annee, duree(f.duree)].filter(Boolean).join(' · ')}</div>
-      ${(f.genres || []).length ? `<div class="genres">${f.genres.map(g => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
+      ${genresVisibles(f.genres).length ? `<div class="genres">${genresVisibles(f.genres).map(g => `<span>${esc(g)}</span>`).join('')}</div>` : ''}
       <div class="bloc" style="margin-top:4px;align-items:flex-start"><span class="etiq" style="font-size:12px">Collection ${f.collection === 'P' ? 'Principale' : 'Camille'}</span>${badge(f, true)}</div>
     </div>
   </div>
@@ -702,7 +706,7 @@ async function detailsTmdb(id) {
     duree: d.runtime || null,
     realisateur: real.join(', ') || null,
     acteurs: act.join(', ') || null,
-    genres: [...new Set((d.genres || []).map(g => GENRES_TMDB[g.id]).filter(Boolean))],
+    genres: [...new Set(genresVisibles((d.genres || []).map(g => GENRES_TMDB[g.id]).filter(Boolean)))],
     synopsis: d.overview || null,
     affiche_url: d.poster_path ? TMDB_IMG + 'w342' + d.poster_path : null,
     _realisateurs: real
@@ -799,7 +803,7 @@ function ouvrirForm(mode, f, comment) {
       <label class="champ"><span>Année</span><input id="fm-annee" inputmode="numeric" value="${esc(f.annee)}"></label>
       <label class="champ"><span>Durée mn</span><input id="fm-duree" inputmode="numeric" value="${esc(f.duree)}"></label>
     </div>
-    <div class="champ"><span>Genres</span><div class="puces" id="fm-genres">${GENRES.map(x => `<button type="button" class="puce${g.has(x) ? ' on' : ''}" data-g="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
+    <div class="champ"><span>Genres</span><div class="puces" id="fm-genres">${GENRES_FILTRE.map(x => `<button type="button" class="puce${g.has(x) ? ' on' : ''}" data-g="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
     <label class="champ"><span>Réalisateur</span><input id="fm-real" value="${esc(f.realisateur)}"></label>
     <label class="champ"><span>Acteurs</span><input id="fm-acteurs" value="${esc(f.acteurs)}"></label>
     <label class="champ"><span>Titre original</span><input id="fm-orig" value="${esc(f.titre_original)}"></label>
@@ -840,7 +844,7 @@ function lireForm() {
     titre: $('#fm-titre').value.trim(),
     collection: document.querySelector('#fm-col .on')?.dataset.col || 'P',
     numero: n($('#fm-numero').value), annee: n($('#fm-annee').value), duree: n($('#fm-duree').value),
-    genres: [...document.querySelectorAll('#fm-genres .on')].map(b => b.dataset.g),
+    genres: [...document.querySelectorAll('#fm-genres .on')].map(b => b.dataset.g).concat((formCourant.genres || []).filter(g => GENRES_MASQUES.includes(g))),
     realisateur: t($('#fm-real').value), acteurs: t($('#fm-acteurs').value),
     titre_original: t($('#fm-orig').value), synopsis: t($('#fm-syn').value)
   };
